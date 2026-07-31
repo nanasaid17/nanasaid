@@ -1,0 +1,2333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAFF-PROTECT 科研轮转板</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#fff; --ink:#16202B; --muted:#6B7A8B;
+  --line:#D6DDE5; --line2:#E8EDF2; --alert:#C0392B; --warn:#B7791F;
+  --s0:#2F5D8C; --s1:#2E7D5B; --s2:#6A4C93; --s3:#B0642B; --done:#C81E24;
+  --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC","Hiragino Sans GB","Heiti SC",sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--s0);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;
+  padding:14px 22px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.mark{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--muted);
+  border:1px solid var(--line);padding:3px 7px;border-radius:2px}
+h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.sub{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.actions button{background:var(--panel);border:1px solid var(--line);border-radius:3px;
+  padding:6px 11px;font-size:13px}
+.actions button:hover{border-color:var(--ink);background:#F7F9FB}
+.actions button.danger:hover{border-color:var(--alert);color:var(--alert)}
+.savestate{font-family:var(--mono);font-size:11px;color:var(--muted);margin-right:6px}
+.savestate.on{color:var(--s1)}
+
+/* ---------- day rail ---------- */
+.dayrail{display:flex;gap:1px;overflow-x:auto;background:var(--line2);
+  border-bottom:1px solid var(--line);padding:0}
+.day{flex:0 0 auto;min-width:96px;background:var(--panel);border:0;border-top:3px solid transparent;
+  padding:9px 13px 8px;text-align:left;line-height:1.35}
+.day:hover{background:#F7F9FB}
+.day .d{font-family:var(--mono);font-size:15px;font-weight:600;letter-spacing:-.02em}
+.day .w{font-size:11px;color:var(--muted)}
+.day .n{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.day .n b{color:var(--alert);font-weight:600}
+.day[aria-selected="true"]{border-top-color:var(--ink);background:var(--panel)}
+.day[aria-selected="true"] .d{color:var(--ink)}
+.day[aria-selected="true"] .w{color:var(--ink)}
+
+/* ---------- stage ---------- */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:16px;
+  padding:16px 22px 40px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.board{min-width:0}
+.boardhead{display:flex;align-items:baseline;gap:12px;padding:13px 16px 11px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.boardhead h2{margin:0;font-size:16px;font-weight:700}
+.boardhead .hint{font-size:12px;color:var(--muted);margin-left:auto}
+.prog{font-family:var(--mono);font-size:12px;color:var(--muted);
+  border:1px solid var(--line);border-radius:2px;padding:2px 8px}
+.prog b{color:var(--done);font-weight:700}
+
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border:1px solid var(--line2);vertical-align:top;padding:0}
+thead th{background:#F7F9FB;padding:8px 10px;text-align:left;font-weight:600;font-size:13px;
+  border-bottom:1px solid var(--line)}
+thead th .floor{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;
+  color:var(--muted);font-weight:400;margin-top:2px}
+thead th[data-st="0"]{box-shadow:inset 0 3px 0 var(--s0)}
+thead th[data-st="1"]{box-shadow:inset 0 3px 0 var(--s1)}
+thead th[data-st="2"]{box-shadow:inset 0 3px 0 var(--s2)}
+thead th[data-st="3"]{box-shadow:inset 0 3px 0 var(--s3)}
+col.timecol{width:104px}
+.tcell{font-family:var(--mono);font-size:12.5px;padding:9px 8px;white-space:nowrap;
+  background:#FBFCFD;color:var(--ink);position:relative}
+.tcell .rowck{border:1px solid var(--line);background:#fff;border-radius:2px;font-size:10px;
+  line-height:1;padding:2px 4px;color:var(--muted);margin-top:5px;display:block}
+.tcell .rowck:hover{border-color:var(--done);color:var(--done)}
+.tcell .rowck.on{background:var(--done);border-color:var(--done);color:#fff}
+.tcell .rm{position:absolute;right:3px;top:3px;border:0;background:transparent;color:var(--muted);
+  font-size:13px;line-height:1;padding:2px 4px;opacity:0;border-radius:2px}
+tr:hover .tcell .rm{opacity:1}
+.tcell .rm:hover{color:var(--alert);background:#FBEAE8}
+.cell{min-height:40px;padding:5px 5px 4px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start}
+.cell[data-st="0"]{--sc:var(--s0)} .cell[data-st="1"]{--sc:var(--s1)}
+.cell[data-st="2"]{--sc:var(--s2)} .cell[data-st="3"]{--sc:var(--s3)}
+.cell.drop{background:#EDF3F9;box-shadow:inset 0 0 0 2px var(--s0)}
+.cell.na{background:repeating-linear-gradient(135deg,#FAFBFC,#FAFBFC 6px,#F1F4F7 6px,#F1F4F7 12px)}
+
+.chip{display:inline-flex;align-items:center;gap:3px;user-select:none;background:var(--panel);
+  border:1px solid var(--line);border-left:3px solid var(--sc);border-radius:2px;
+  padding:3px 4px 3px 6px;font-size:13px;line-height:1.25;cursor:grab;max-width:100%}
+.chip:hover{border-color:var(--muted);border-left-color:var(--sc)}
+.chip.dragging{opacity:.35}
+.chip .x{border:0;background:transparent;color:var(--muted);font-size:13px;line-height:1;
+  padding:0 2px;opacity:0}
+.chip:hover .x{opacity:1}
+.chip .x:hover{color:var(--alert)}
+.chip.bad{border-color:var(--alert);background:#FBEFED}
+.chip.warn{border-color:var(--warn);background:#FDF6E7}
+.chip.ghost{border-style:dashed;color:var(--muted)}
+.chip.lit{background:#FFF6C7;border-color:var(--ink)}
+.chip .ck{flex:0 0 auto;width:16px;height:16px;padding:0;border:1.5px solid var(--line);
+  border-radius:3px;background:#fff;position:relative;margin-right:2px}
+.chip .ck:hover{border-color:var(--done)}
+.chip.done .ck{background:var(--done);border-color:var(--done)}
+.chip.done .ck::after{content:'';position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;
+  border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(42deg)}
+.chip.done .nm{color:var(--done);font-weight:600}
+.chip.done{border-color:#F0C9C9}
+.add{border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:2px;
+  padding:2px 7px;font-size:13px;line-height:1.35;opacity:0}
+.cell:hover .add,.cell:empty .add{opacity:1}
+.cell .add:only-child{opacity:.55}
+.namein{font-family:inherit;font-size:13px;padding:2px 5px;border:1px solid var(--s0);
+  border-radius:2px;width:78px;background:#fff;color:var(--ink)}
+
+.addrow{margin:0;border:0;border-top:1px solid var(--line2);width:100%;background:transparent;
+  color:var(--muted);padding:9px;font-size:13px;text-align:left;padding-left:16px}
+.addrow:hover{background:#F7F9FB;color:var(--ink)}
+
+/* ---------- meta blocks ---------- */
+.meta{border-top:1px solid var(--line);padding:14px 16px 16px}
+.meta h3{margin:0 0 6px;font-size:11px;font-family:var(--mono);letter-spacing:.12em;
+  color:var(--muted);font-weight:600;text-transform:uppercase}
+.meta h3 span{font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:12px}
+.meta+.meta{border-top:1px dashed var(--line2)}
+.ta{width:100%;font-family:inherit;font-size:13px;line-height:1.65;color:var(--ink);
+  border:1px solid var(--line2);border-radius:3px;padding:8px 10px;background:#FBFCFD;resize:vertical;
+  min-height:56px}
+.ta:focus{background:#fff;border-color:var(--s0);outline:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.duo{grid-template-columns:1fr}}
+
+/* ---------- side rail ---------- */
+.rail{position:sticky;top:16px}
+.railtabs{display:flex;border-bottom:1px solid var(--line)}
+.railtabs button{flex:1;border:0;background:transparent;padding:10px 4px;font-size:13px;
+  color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.railtabs button[aria-selected="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.railtabs .badge{font-family:var(--mono);font-size:10.5px;background:var(--alert);color:#fff;
+  border-radius:8px;padding:1px 5px;margin-left:3px;vertical-align:1px}
+.railbody{padding:12px 13px 16px;max-height:calc(100vh - 190px);overflow:auto}
+.railnote{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 10px}
+
+.person{display:flex;align-items:center;gap:8px;padding:4px 5px;border-radius:3px;cursor:pointer;
+  border:1px solid transparent}
+.person:hover{background:#F5F8FB}
+.person.lit{background:#FFF6C7;border-color:var(--line)}
+.dots{display:inline-flex;gap:2.5px;flex:0 0 auto}
+.dots i{width:8px;height:12px;border-radius:1px;border:1px solid var(--sc);background:transparent;display:block}
+.dots i.on{background:var(--sc)}
+.dots i.dup{background:var(--alert);border-color:var(--alert)}
+.dots i:nth-child(1){--sc:var(--s0)} .dots i:nth-child(2){--sc:var(--s1)}
+.dots i:nth-child(3){--sc:var(--s2)} .dots i:nth-child(4){--sc:var(--s3)}
+.pname{font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgrp{font-family:var(--mono);font-size:10.5px;color:var(--muted);flex:0 0 auto}
+.person.incomplete .pname{font-weight:600}
+.person.alldone .pname{color:var(--done);font-weight:600}
+.person.alldone .pname::after{content:' ✓';font-size:11px;color:var(--done)}
+.dots i.ok{background:var(--done);border-color:var(--done)}
+.railsec{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--muted);
+  margin:12px 0 5px;padding-bottom:4px;border-bottom:1px solid var(--line2)}
+.railsec:first-child{margin-top:0}
+.tally{display:flex;gap:10px;font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-bottom:10px}
+.tally b{color:var(--ink);font-size:15px;font-weight:700;display:block;letter-spacing:-.02em}
+.tally .bad b{color:var(--alert)}
+
+.issue{border:1px solid var(--line);border-left:3px solid var(--alert);border-radius:2px;
+  padding:7px 9px;margin-bottom:6px;font-size:12.5px;line-height:1.55;background:#FDF7F6;cursor:pointer}
+.issue.w{border-left-color:var(--warn);background:#FDFAF1}
+.issue b{font-weight:600}
+.issue .where{font-family:var(--mono);font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.clean{font-size:13px;color:var(--s1);padding:8px 0}
+
+.tool{margin-bottom:16px}
+.tool label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.tool .row{display:flex;gap:6px;align-items:center}
+.tool input{flex:1;min-width:0;font-family:inherit;font-size:13px;padding:6px 8px;
+  border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
+.tool input:focus{border-color:var(--s0);outline:none}
+.tool button{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:6px 10px;font-size:13px;flex:0 0 auto}
+.tool button:hover{border-color:var(--ink)}
+.tool .out{font-size:12px;color:var(--s1);margin-top:5px;min-height:16px}
+.tool .out.err{color:var(--alert)}
+
+.itin{font-size:12.5px;line-height:1.7}
+.itin div{display:flex;gap:7px;padding:2px 0;border-bottom:1px dotted var(--line2)}
+.itin .t{font-family:var(--mono);font-size:11.5px;color:var(--muted);flex:0 0 auto}
+
+/* ---------- print ---------- */
+#printAll{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff}
+  .topbar,.dayrail,.rail,.addrow,.actions,.boardhead .hint,.cell .add,.tcell .rm{display:none!important}
+  .stage{display:block;padding:0}
+  .card{border:0}
+  .chip{border-left-width:3px;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .chip.done .nm{color:var(--done)}
+  .chip .ck{display:none} .chip.done .nm::before{content:'✓ ';font-size:11px}
+  .chip .x{display:none}
+  th,td{border:1px solid #999}
+  .ta{border:1px solid #ccc;background:#fff}
+  body.print-all .board{display:none}
+  body.print-all #printAll{display:block}
+  #printAll .pday{page-break-after:always}
+  #printAll h2{font-size:15px;margin:0 0 8px}
+  #printAll table{margin-bottom:10px}
+  #printAll .pmeta{font-size:11px;line-height:1.6;white-space:pre-wrap}
+}
+@media(max-width:960px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static}
+  .railbody{max-height:none}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark">CAFF · PROTECT</span>
+    <h1>科研轮转板</h1>
+    <span class="sub">营员视角 · 07/30 – 08/09</span>
+  </div>
+  <div class="actions">
+    <span class="savestate" id="saveState"></span>
+    <button data-act="undo" title="Ctrl+Z">撤销</button>
+    <button data-act="import">导入存档</button>
+    <button data-act="export">导出存档</button>
+    <button data-act="csv">导出 Excel</button>
+    <button data-act="print">打印本日</button>
+    <button data-act="printall">打印全部</button>
+    <button data-act="reset" class="danger">恢复原表</button>
+  </div>
+</header>
+
+<nav class="dayrail" id="dayRail" role="tablist" aria-label="日期"></nav>
+
+<main class="stage">
+  <section class="card board" id="board">
+    <div class="boardhead">
+      <h2 id="boardTitle"></h2>
+      <span class="prog"></span>
+      <span class="hint">点姓名前的方框＝<b style="color:var(--done);font-weight:600">标记完成（变红）</b> · 点姓名改人 · 拖动换时段</span>
+    </div>
+    <table id="grid"></table>
+    <button class="addrow" id="addRow">＋ 加一个时段</button>
+    <div class="meta">
+      <div class="duo">
+        <div><h3>当日工作人员 <span>上午</span></h3><textarea class="ta" id="staffAM" rows="5"></textarea></div>
+        <div><h3>当日工作人员 <span>下午</span></h3><textarea class="ta" id="staffPM" rows="5"></textarea></div>
+      </div>
+    </div>
+    <div class="meta">
+      <h3>备注 <span>当日</span></h3>
+      <textarea class="ta" id="dayNotes" rows="3"></textarea>
+    </div>
+  </section>
+
+  <aside class="card rail">
+    <div class="railtabs" role="tablist">
+      <button role="tab" data-tab="done" aria-selected="true">完成度</button>
+      <button role="tab" data-tab="conf" aria-selected="false">冲突<span class="badge" id="confBadge" hidden></span></button>
+      <button role="tab" data-tab="tool" aria-selected="false">换人</button>
+    </div>
+    <div class="railbody" id="railBody"></div>
+  </aside>
+</main>
+
+<div id="printAll"></div>
+<datalist id="rosterList"></datalist>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script>
+const SRC = {
+ "meta": {
+  "title": "CAFF-PROTECT 科研轮转安排 · 营员视角",
+  "source": "CAFF-PROTECT首年项目工作计划_20260526 —「科研轮转安排表（营员视角）」",
+  "note1": "注：7.31-8.7每天各一组，7.30、8.8、8.9三日的脑电营员为7.31-8.7号的各组营员7、8、9、10、11；每人每项检查完成后工作人员记得签字",
+  "note2": "订票完成后确认每组具体营员"
+ },
+ "stations": [
+  {
+   "name": "脑电",
+   "loc": "科研楼五楼505"
+  },
+  {
+   "name": "认知",
+   "loc": "科研楼四楼"
+  },
+  {
+   "name": "核磁",
+   "loc": "门诊楼负一楼核磁室"
+  },
+  {
+   "name": "他评",
+   "loc": "科研楼一楼会议室"
+  }
+ ],
+ "slots": [
+  "7:00-8:00",
+  "8:00-9:00",
+  "9:00-10:00",
+  "10:00-11:00",
+  "11:00-12:00",
+  "12:00-13:00",
+  "13:00-14:00",
+  "14:00-15:00",
+  "15:00-16:00",
+  "16:00-17:00",
+  "17:00-18:00",
+  "18:00-19:00"
+ ],
+ "days": [
+  {
+   "date": "2026-07-30",
+   "wd": "周四",
+   "rows": [
+    {
+     "time": "12:00-13:00",
+     "cells": [
+      [
+       "郐艳春"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "王延鑫"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "王勃"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "郭轩池"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "16:00-17:00",
+     "cells": [
+      [
+       "任立华"
+      ],
+      [],
+      [],
+      []
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵"
+   ],
+   "staffPM": [],
+   "notes": []
+  },
+  {
+   "date": "2026-07-31",
+   "wd": "周五",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "王婷婷"
+      ],
+      [
+       "谢达学",
+       "郐艳春"
+      ],
+      [
+       "李思慧"
+      ],
+      [
+       "张艺"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "谢达学"
+      ],
+      [
+       "何文杰"
+      ],
+      [
+       "刘珈邑"
+      ],
+      [
+       "郐艳春"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "何文杰"
+      ],
+      [
+       "王婷婷"
+      ],
+      [
+       "张艺"
+      ],
+      [
+       "李思慧"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "郐艳春"
+      ],
+      [
+       "刘珈邑"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "李思慧"
+      ],
+      [
+       "张艺"
+      ],
+      [
+       "王婷婷"
+      ],
+      [
+       "何文杰"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "刘珈邑"
+      ],
+      [
+       "李思慧"
+      ],
+      [
+       "谢达学"
+      ],
+      [
+       "王婷婷"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "张艺"
+      ],
+      [
+       "刘珈邑"
+      ],
+      [
+       "何文杰"
+      ],
+      [
+       "谢达学"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：朱文馨/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、该组志愿者",
+    "他评：周书喆"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、该组志愿者",
+    "他评：周书喆"
+   ],
+   "notes": []
+  },
+  {
+   "date": "2026-08-01",
+   "wd": "周六",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "卓雨欣"
+      ],
+      [
+       "高焰然",
+       "黄思语"
+      ],
+      [
+       "廖晓玲"
+      ],
+      [
+       "熊照辉"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "高焰然"
+      ],
+      [
+       "李城好"
+      ],
+      [
+       "陈文可"
+      ],
+      [
+       "黄思语"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "李城好"
+      ],
+      [
+       "卓雨欣",
+       "熊照辉"
+      ],
+      [
+       "李城旭"
+      ],
+      [
+       "廖晓玲"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "熊照辉"
+      ],
+      [
+       "陈文可"
+      ]
+     ]
+    },
+    {
+     "time": "12:00-13:00",
+     "cells": [
+      [],
+      [],
+      [
+       "黄思语"
+      ],
+      [
+       "李城旭"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "廖晓玲"
+      ],
+      [
+       "李城旭",
+       "郭轩池"
+      ],
+      [
+       "卓雨欣"
+      ],
+      [
+       "王延鑫"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "陈文可"
+      ],
+      [
+       "廖晓玲",
+       "胡沛翔"
+      ],
+      [
+       "高焰然"
+      ],
+      [
+       "郭轩池"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "李城旭"
+      ],
+      [
+       "王延鑫",
+       "陈文可"
+      ],
+      [
+       "李城好"
+      ],
+      [
+       "卓雨欣"
+      ]
+     ]
+    },
+    {
+     "time": "16:00-17:00",
+     "cells": [
+      [],
+      [],
+      [
+       "胡沛翔"
+      ],
+      [
+       "高焰然"
+      ]
+     ]
+    },
+    {
+     "time": "17:00-18:00",
+     "cells": [
+      [],
+      [],
+      [
+       "王延鑫"
+      ],
+      [
+       "李城好"
+      ]
+     ]
+    },
+    {
+     "time": "18:00-19:00",
+     "cells": [
+      [],
+      [],
+      [
+       "郭轩池"
+      ],
+      [
+       "胡沛翔"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "分血：马灶晖、马瑞宏",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：叶适嘉、该组志愿者",
+    "他评：周书喆"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：叶适嘉、该组志愿者",
+    "他评：周书喆"
+   ],
+   "notes": [
+    "7:00-8:00 29人集体抽血"
+   ]
+  },
+  {
+   "date": "2026-08-02",
+   "wd": "周日",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "张杰"
+      ],
+      [
+       "张云杰",
+       "白天亮"
+      ],
+      [
+       "黄思宇"
+      ],
+      [
+       "白天明"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "张云杰"
+      ],
+      [
+       "孙泽蓉"
+      ],
+      [
+       "熊力莉"
+      ],
+      [
+       "白天亮"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "孙泽蓉"
+      ],
+      [
+       "张杰",
+       "白天明"
+      ],
+      [
+       "杨轶"
+      ],
+      [
+       "黄思宇"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "白天明"
+      ],
+      [
+       "熊力莉"
+      ]
+     ]
+    },
+    {
+     "time": "12:00-13:00",
+     "cells": [
+      [],
+      [],
+      [
+       "白天亮"
+      ],
+      [
+       "杨轶"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "黄思宇"
+      ],
+      [
+       "杨轶",
+       "王勃"
+      ],
+      [
+       "张杰"
+      ],
+      [
+       "任立华"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "熊力莉"
+      ],
+      [
+       "黄思宇",
+       "杨子轩"
+      ],
+      [
+       "张云杰"
+      ],
+      [
+       "王勃"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "杨轶"
+      ],
+      [
+       "任立华",
+       "熊力莉"
+      ],
+      [
+       "孙泽蓉"
+      ],
+      [
+       "张杰"
+      ]
+     ]
+    },
+    {
+     "time": "16:00-17:00",
+     "cells": [
+      [],
+      [],
+      [
+       "杨子轩"
+      ],
+      [
+       "张云杰"
+      ]
+     ]
+    },
+    {
+     "time": "17:00-18:00",
+     "cells": [
+      [],
+      [],
+      [
+       "任立华"
+      ],
+      [
+       "孙泽蓉"
+      ]
+     ]
+    },
+    {
+     "time": "18:00-19:00",
+     "cells": [
+      [],
+      [],
+      [
+       "王勃"
+      ],
+      [
+       "杨子轩"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：叶适嘉、该组志愿者"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康、叶适嘉",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：叶适嘉、该组志愿者"
+   ],
+   "notes": []
+  },
+  {
+   "date": "2026-08-03",
+   "wd": "周一",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "孙景豪"
+      ],
+      [
+       "税煜烯"
+      ],
+      [
+       "付雯杰"
+      ],
+      [
+       "付雯卓"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "税煜烯"
+      ],
+      [
+       "周易宣"
+      ],
+      [
+       "付雯卓"
+      ],
+      [
+       "陈坤玉"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "周易宣"
+      ],
+      [
+       "孙景豪"
+      ],
+      [
+       "陈坤玉"
+      ],
+      [
+       "付雯杰"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "付雯杰"
+      ],
+      [
+       "付雯卓"
+      ],
+      [
+       "孙景豪"
+      ],
+      [
+       "税煜烯"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "付雯卓"
+      ],
+      [
+       "陈坤玉"
+      ],
+      [
+       "税煜烯"
+      ],
+      [
+       "周易宣"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "陈坤玉"
+      ],
+      [
+       "付雯杰"
+      ],
+      [
+       "周易宣"
+      ],
+      [
+       "孙景豪"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "分血：马灶晖、马瑞宏",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：叶适嘉、该组志愿者",
+    "他评：周书喆"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：叶适嘉、该组志愿者",
+    "他评：周书喆"
+   ],
+   "notes": [
+    "7:00-8:00 34人集体抽血"
+   ]
+  },
+  {
+   "date": "2026-08-04",
+   "wd": "周二",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "胡怡翔"
+      ],
+      [
+       "叶雨轩",
+       "张心怡"
+      ],
+      [
+       "董月莹"
+      ],
+      [
+       "夏文强"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "叶雨轩"
+      ],
+      [
+       "肖雄"
+      ],
+      [
+       "王炳"
+      ],
+      [
+       "张心怡"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "肖雄"
+      ],
+      [
+       "胡怡翔"
+      ],
+      [
+       "夏文强"
+      ],
+      [
+       "董月莹"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "张心怡"
+      ],
+      [
+       "王炳"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "董月莹"
+      ],
+      [
+       "夏文强"
+      ],
+      [
+       "胡怡翔"
+      ],
+      [
+       "肖雄"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "王炳"
+      ],
+      [
+       "董月莹"
+      ],
+      [
+       "叶雨轩"
+      ],
+      [
+       "胡怡翔"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "夏文强"
+      ],
+      [
+       "王炳"
+      ],
+      [
+       "肖雄"
+      ],
+      [
+       "叶雨轩"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：叶适嘉、该组志愿者"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪、叶适嘉",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：叶适嘉、该组志愿者"
+   ],
+   "notes": []
+  },
+  {
+   "date": "2026-08-05",
+   "wd": "周三",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "李晶晶"
+      ],
+      [
+       "高进波",
+       "何旭东"
+      ],
+      [
+       "高梦垚"
+      ],
+      [
+       "王佳妮"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "高进波"
+      ],
+      [
+       "路宗昂"
+      ],
+      [
+       "陈露雨"
+      ],
+      [
+       "何旭东"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "路宗昂"
+      ],
+      [
+       "李晶晶"
+      ],
+      [
+       "王佳妮"
+      ],
+      [
+       "高梦垚"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "何旭东"
+      ],
+      [
+       "陈露雨"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "高梦垚"
+      ],
+      [
+       "王佳妮"
+      ],
+      [
+       "李晶晶"
+      ],
+      [
+       "路宗昂"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "陈露雨"
+      ],
+      [
+       "高梦垚"
+      ],
+      [
+       "高进波"
+      ],
+      [
+       "李晶晶"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "王佳妮"
+      ],
+      [
+       "陈露雨"
+      ],
+      [
+       "路宗昂"
+      ],
+      [
+       "高进波"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：该组志愿者"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：该组志愿者"
+   ],
+   "notes": []
+  },
+  {
+   "date": "2026-08-06",
+   "wd": "周四",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "王赟"
+      ],
+      [
+       "谢睿",
+       "朱以哲"
+      ],
+      [
+       "左钰茹"
+      ],
+      [
+       "章思萌"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "谢睿"
+      ],
+      [
+       "付玮华"
+      ],
+      [
+       "朱毅蓉"
+      ],
+      [
+       "朱以哲"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "付玮华"
+      ],
+      [
+       "王赟"
+      ],
+      [
+       "章思萌"
+      ],
+      [
+       "左钰茹"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "朱以哲"
+      ],
+      [
+       "朱毅蓉"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "左钰茹"
+      ],
+      [
+       "章思萌"
+      ],
+      [
+       "王赟"
+      ],
+      [
+       "付玮华"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "朱毅蓉"
+      ],
+      [
+       "左钰茹"
+      ],
+      [
+       "谢睿"
+      ],
+      [
+       "王赟"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "章思萌"
+      ],
+      [
+       "朱毅蓉"
+      ],
+      [
+       "付玮华"
+      ],
+      [
+       "谢睿"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：该组志愿者"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：该组志愿者"
+   ],
+   "notes": []
+  },
+  {
+   "date": "2026-08-07",
+   "wd": "周五",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "李昱辰"
+      ],
+      [
+       "范蕊",
+       "胡艳"
+      ],
+      [
+       "任月华"
+      ],
+      [
+       "庞少龙"
+      ]
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "范蕊"
+      ],
+      [
+       "任亚宁"
+      ],
+      [
+       "冉兴隆"
+      ],
+      [
+       "胡艳"
+      ]
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "任亚宁"
+      ],
+      [
+       "李昱辰"
+      ],
+      [
+       "庞少龙"
+      ],
+      [
+       "任月华"
+      ]
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [],
+      [],
+      [
+       "胡艳"
+      ],
+      [
+       "冉兴隆"
+      ]
+     ]
+    },
+    {
+     "time": "13:00-14:00",
+     "cells": [
+      [
+       "任月华"
+      ],
+      [
+       "庞少龙"
+      ],
+      [
+       "李昱辰"
+      ],
+      [
+       "任亚宁"
+      ]
+     ]
+    },
+    {
+     "time": "14:00-15:00",
+     "cells": [
+      [
+       "冉兴隆"
+      ],
+      [
+       "任月华"
+      ],
+      [
+       "范蕊"
+      ],
+      [
+       "李昱辰"
+      ]
+     ]
+    },
+    {
+     "time": "15:00-16:00",
+     "cells": [
+      [
+       "庞少龙"
+      ],
+      [
+       "冉兴隆"
+      ],
+      [
+       "任亚宁"
+      ],
+      [
+       "范蕊"
+      ]
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：该组志愿者"
+   ],
+   "staffPM": [
+    "脑电：张思凡/祝亦非/林雨朵",
+    "认知：林骏康",
+    "脑电/认知带队：蔡曼琪",
+    "核磁/他评带队：马灶晖、马瑞宏",
+    "他评：周书喆",
+    "机动：该组志愿者"
+   ],
+   "notes": []
+  },
+  {
+   "date": "2026-08-08",
+   "wd": "周六",
+   "rows": [
+    {
+     "time": "8:00-9:00",
+     "cells": [
+      [
+       "张心怡"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "9:00-10:00",
+     "cells": [
+      [
+       "何旭东"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "10:00-11:00",
+     "cells": [
+      [
+       "朱以哲"
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "time": "11:00-12:00",
+     "cells": [
+      [
+       "胡艳"
+      ],
+      [],
+      [],
+      []
+     ]
+    }
+   ],
+   "staffAM": [
+    "脑电：张思凡/祝亦非/林雨朵"
+   ],
+   "staffPM": [],
+   "notes": [
+    "原表 AK21:AK24 重复出现同样四位营员（张心怡/何旭东/朱以哲/胡艳），已按 AK4:AK7 为准，请核对。"
+   ]
+  },
+  {
+   "date": "2026-08-09",
+   "wd": "周日",
+   "rows": [],
+   "staffAM": [],
+   "staffPM": [],
+   "notes": [
+    "原表本日整列为空。按「7.30、8.8、8.9三日的脑电营员为各组营员7-11」推算，尚缺脑电的 6 人见右侧「完成度」。"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "date": "2026-07-31",
+   "members": [
+    "王婷婷",
+    "谢达学",
+    "何文杰",
+    "李思慧",
+    "刘珈邑",
+    "张艺",
+    "郐艳春"
+   ]
+  },
+  {
+   "date": "2026-08-01",
+   "members": [
+    "卓雨欣",
+    "高焰然",
+    "李城好",
+    "廖晓玲",
+    "陈文可",
+    "李城旭",
+    "熊照辉",
+    "黄思语",
+    "胡沛翔",
+    "王延鑫",
+    "郭轩池"
+   ]
+  },
+  {
+   "date": "2026-08-02",
+   "members": [
+    "张杰",
+    "张云杰",
+    "孙泽蓉",
+    "黄思宇",
+    "熊力莉",
+    "杨轶",
+    "白天明",
+    "白天亮",
+    "杨子轩",
+    "任立华",
+    "王勃"
+   ]
+  },
+  {
+   "date": "2026-08-03",
+   "members": [
+    "孙景豪",
+    "税煜烯",
+    "周易宣",
+    "付雯杰",
+    "付雯卓",
+    "陈坤玉"
+   ]
+  },
+  {
+   "date": "2026-08-04",
+   "members": [
+    "胡怡翔",
+    "叶雨轩",
+    "肖雄",
+    "董月莹",
+    "王炳",
+    "夏文强",
+    "张心怡"
+   ]
+  },
+  {
+   "date": "2026-08-05",
+   "members": [
+    "李晶晶",
+    "高进波",
+    "路宗昂",
+    "高梦垚",
+    "陈露雨",
+    "王佳妮",
+    "何旭东"
+   ]
+  },
+  {
+   "date": "2026-08-06",
+   "members": [
+    "王赟",
+    "谢睿",
+    "付玮华",
+    "左钰茹",
+    "朱毅蓉",
+    "章思萌",
+    "朱以哲"
+   ]
+  },
+  {
+   "date": "2026-08-07",
+   "members": [
+    "李昱辰",
+    "范蕊",
+    "任亚宁",
+    "任月华",
+    "冉兴隆",
+    "庞少龙",
+    "胡艳"
+   ]
+  }
+ ],
+ "eegDay0": [
+  "郐艳春",
+  "王延鑫",
+  "王勃",
+  "郭轩池",
+  "任立华"
+ ],
+ "catering": [
+  "【北院人员】中餐18人",
+  "【会场人员】中餐19人",
+  "【会场人员】晚餐34人\n【北院人员】晚餐回酒店\n12人+北院6人(张思凡/祝亦非/林雨朵/马灶晖+2待脑电营员)\n晚餐合计酒店46人+北院6人",
+  "【营员】7人（王婷婷 谢达学 何文杰 李思慧 刘珈邑 张艺 郐艳春)",
+  "【营员】7人（白天明/白天亮/王勃/郭轩池/任立华/卓雨欣/王延鑫）",
+  "【营员-当日下午新到】\n15人",
+  "【陪同工作人员】王小雨1组+黄浩洋+管丽丽",
+  "【领队】1人(杨利英)",
+  "【领队当日下午新到】1人(张莉珍)",
+  "【固定工作人员】8人（朱文馨/林雨朵/林骏康/蔡曼琪/马灶晖/周书喆+张思凡/祝亦非）",
+  "【工作人员】11人（陈芸/赵春/谭小典/林君栩/李扶麟/龚治宇/金睿怡/何苗/苏少洋+马瑞宏+郑慧）"
+ ]
+};
+const ST = ['脑电','认知','核磁','他评'];
+const FLOOR = ['5F · 505','4F','B1','1F'];
+const KEY = 'caff-protect-rotation-v1';
+
+/* ---------- storage (optional; works when the file is opened locally) ---------- */
+const LS = (()=>{ try{ const k='__t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return localStorage; }catch(e){ return null; } })();
+
+/* ---------- state ---------- */
+let S, cur=0, tab='done', lit=null, history=[], toolMsg=null, DONE=new Set();
+const dkey=(n,si)=>n+'|'+si;
+function syncDone(){ DONE=new Set(S.done||[]); }
+function isDone(n,si){ return DONE.has(dkey(n,si)); }
+function setDone(n,si,v){
+  const k=dkey(n,si);
+  if(v) DONE.add(k); else DONE.delete(k);
+  S.done=[...DONE];
+}
+
+function fresh(){
+  return {
+    days: SRC.days.map(d=>({
+      date:d.date, wd:d.wd,
+      rows: d.rows.map(r=>({time:r.time, cells:r.cells.map(c=>c.slice())})),
+      staffAM:d.staffAM.slice(), staffPM:d.staffPM.slice(),
+      notes:d.notes.slice()
+    })),
+    roster: SRC.groups.flatMap(g=>g.members.map(n=>({name:n, group:g.date}))),
+    done: []
+  };
+}
+function load(){
+  if(LS){ const raw=LS.getItem(KEY); if(raw){ try{ const o=JSON.parse(raw); if(!o.done) o.done=[]; return o; }catch(e){} } }
+  return fresh();
+}
+function save(){
+  if(!LS) return;
+  try{ LS.setItem(KEY, JSON.stringify(S));
+    const t=new Date(); document.getElementById('saveState').textContent =
+      '已保存 '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+  }catch(e){}
+}
+function snapshot(){ history.push(JSON.stringify(S)); if(history.length>40) history.shift(); }
+function undo(){ if(!history.length) return; S=JSON.parse(history.pop()); syncDone(); render(); save(); }
+function commit(){ syncDone(); save(); render(); }
+
+/* ---------- analysis ---------- */
+function index(){
+  const m=new Map(); // name -> [{di,ri,si,time,date}]
+  S.days.forEach((d,di)=>d.rows.forEach((r,ri)=>r.cells.forEach((c,si)=>c.forEach(n=>{
+    if(!m.has(n)) m.set(n,[]);
+    m.get(n).push({di,ri,si,time:r.time,date:d.date,wd:d.wd});
+  }))));
+  return m;
+}
+function analyse(){
+  const idx=index();
+  const known=new Set(S.roster.map(p=>p.name));
+  const issues=[];
+  const chipState=new Map(); // "di-ri-si-name" -> 'bad'|'warn'|'ghost'
+
+  // same person, same day + same time, more than once
+  const bySlot=new Map();
+  idx.forEach((hits,n)=>hits.forEach(h=>{
+    const k=h.di+'|'+h.time+'|'+n;
+    if(!bySlot.has(k)) bySlot.set(k,[]);
+    bySlot.get(k).push(h);
+  }));
+  bySlot.forEach((hits,k)=>{
+    if(hits.length>1){
+      const n=k.split('|')[2];
+      issues.push({lvl:'bad', name:n,
+        text:'<b>'+n+'</b> 同一时段被排了 '+hits.length+' 处',
+        where:hits[0].date.slice(5)+' '+hits[0].time+' · '+hits.map(h=>ST[h.si]).join(' / '),
+        di:hits[0].di});
+      hits.forEach(h=>chipState.set(h.di+'-'+h.ri+'-'+h.si+'-'+n,'bad'));
+    }
+  });
+  // same station more than once across the whole camp
+  idx.forEach((hits,n)=>{
+    ST.forEach((st,si)=>{
+      const h=hits.filter(x=>x.si===si);
+      if(h.length>1){
+        issues.push({lvl:'warn', name:n,
+          text:'<b>'+n+'</b> 的 '+st+' 排了 '+h.length+' 次',
+          where:h.map(x=>x.date.slice(5)+' '+x.time).join(' · '), di:h[0].di});
+        h.forEach(x=>{const k=x.di+'-'+x.ri+'-'+x.si+'-'+n;
+          if(chipState.get(k)!=='bad') chipState.set(k,'warn');});
+      }
+    });
+    if(!known.has(n)){
+      issues.push({lvl:'warn', name:n, text:'<b>'+n+'</b> 不在营员名单里',
+        where:'共出现 '+hits.length+' 次 · 可在「换人」里加入名单', di:hits[0].di});
+      hits.forEach(h=>{const k=h.di+'-'+h.ri+'-'+h.si+'-'+n;
+        if(!chipState.has(k)) chipState.set(k,'ghost');});
+    }
+  });
+
+  // completion per roster member
+  const people=S.roster.map(p=>{
+    const hits=idx.get(p.name)||[];
+    const counts=ST.map((_,si)=>hits.filter(h=>h.si===si).length);
+    const dn=ST.map((_,si)=>counts[si]>0 && isDone(p.name,si));
+    const missing=counts.filter(c=>c===0).length;
+    return {...p, counts, dn, missing, hits,
+            doneN:dn.filter(Boolean).length,
+            alldone: missing===0 && dn.every(Boolean)};
+  });
+  issues.sort((a,b)=> (a.lvl===b.lvl?0:a.lvl==='bad'?-1:1));
+  return {idx, people, issues, chipState};
+}
+
+/* ---------- render ---------- */
+function render(){
+  const A=analyse();
+  renderDayRail(A);
+  renderBoard(A);
+  renderRail(A);
+  renderRoster();
+}
+
+function renderDayRail(A){
+  const el=document.getElementById('dayRail');
+  el.innerHTML='';
+  S.days.forEach((d,i)=>{
+    const n=d.rows.reduce((s,r)=>s+r.cells.reduce((t,c)=>t+c.length,0),0);
+    const bad=A.issues.filter(x=>x.lvl==='bad'&&x.di===i).length;
+    const b=document.createElement('button');
+    b.className='day'; b.setAttribute('role','tab');
+    b.setAttribute('aria-selected', i===cur?'true':'false');
+    b.innerHTML='<span class="d">'+d.date.slice(5).replace('-','/')+'</span> '+
+      '<span class="w">'+d.wd+'</span><br>'+
+      '<span class="n">'+(n?n+' 人次':'待排')+(bad?' <b>▲'+bad+'</b>':'')+'</span>';
+    b.onclick=()=>{cur=i; lit=null; render();};
+    el.appendChild(b);
+  });
+}
+
+function renderBoard(A){
+  const d=S.days[cur];
+  document.getElementById('boardTitle').textContent =
+    d.date.replace('-','年').replace('-','月')+'日（'+d.wd+'）';
+
+  let dn=0, tt=0;
+  d.rows.forEach(r=>r.cells.forEach((c,si)=>c.forEach(n=>{ tt++; if(isDone(n,si)) dn++; })));
+  const ph=document.querySelector('.boardhead .prog');
+  if(ph) ph.innerHTML = tt? ('本日 <b>'+dn+'</b> / '+tt+' 项已完成') : '本日无排班';
+
+  const t=document.getElementById('grid');
+  t.innerHTML='<colgroup><col class="timecol"><col><col><col><col></colgroup>';
+  const th=document.createElement('thead');
+  th.innerHTML='<tr><th>时间</th>'+ST.map((s,i)=>
+    '<th data-st="'+i+'">'+s+'<span class="floor">'+FLOOR[i]+'</span></th>').join('')+'</tr>';
+  t.appendChild(th);
+
+  const tb=document.createElement('tbody');
+  if(!d.rows.length){
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td colspan="5" style="padding:26px 16px;color:var(--muted);font-size:13px">'+
+      '这一天还没有排班。点下面的「＋ 加一个时段」开始，或看右边「完成度」里谁还缺项。</td>';
+    tb.appendChild(tr);
+  }
+  d.rows.forEach((r,ri)=>{
+    const tr=document.createElement('tr');
+    const td0=document.createElement('td');
+    td0.className='tcell';
+    const rowNames=r.cells.flatMap((c,si)=>c.map(n=>[n,si]));
+    const rowAll=rowNames.length>0 && rowNames.every(([n,si])=>isDone(n,si));
+    td0.innerHTML='<span contenteditable class="tedit">'+r.time+'</span>'+
+      '<button class="rm" title="删除这一行">×</button>'+
+      (rowNames.length?'<button class="rowck'+(rowAll?' on':'')+'">'+
+        (rowAll?'✓ 本行已完成':'✓ 整行标完成')+'</button>':'');
+    td0.querySelector('.tedit').onblur=e=>{
+      const v=e.target.textContent.trim();
+      if(v && v!==r.time){ snapshot(); r.time=v; commit(); } else e.target.textContent=r.time;
+    };
+    td0.querySelector('.rm').onclick=()=>{
+      const has=r.cells.some(c=>c.length);
+      if(has && !confirm('这一行还有 '+r.cells.flat().length+' 个人，确定删除？')) return;
+      snapshot(); d.rows.splice(ri,1); commit();
+    };
+    const rck=td0.querySelector('.rowck');
+    if(rck) rck.onclick=()=>{ snapshot(); rowNames.forEach(([n,si])=>setDone(n,si,!rowAll)); save(); render(); };
+    tr.appendChild(td0);
+    ST.forEach((_,si)=>{
+      const td=document.createElement('td');
+      const cell=document.createElement('div');
+      cell.className='cell'; cell.dataset.st=si; cell.dataset.ri=ri;
+      r.cells[si].forEach((n,ci)=>cell.appendChild(chip(n,ri,si,ci,A)));
+      const add=document.createElement('button');
+      add.className='add'; add.textContent='＋'; add.title='加人';
+      add.onclick=()=>editor(cell,'',ri,si,-1);
+      cell.appendChild(add);
+      wireDrop(cell,ri,si);
+      td.appendChild(cell); tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+
+  document.getElementById('staffAM').value=d.staffAM.join('\n');
+  document.getElementById('staffPM').value=d.staffPM.join('\n');
+  document.getElementById('dayNotes').value=d.notes.join('\n');
+}
+
+function chip(name,ri,si,ci,A){
+  const st=A.chipState.get(cur+'-'+ri+'-'+si+'-'+name);
+  const s=document.createElement('span');
+  s.className='chip'+(st?' '+st:'')+(lit===name?' lit':'')+(isDone(name,si)?' done':'');
+  s.draggable=true;
+  s.dataset.ri=ri; s.dataset.si=si; s.dataset.ci=ci; s.dataset.name=name;
+  const ck=document.createElement('button');
+  ck.className='ck'; ck.title=isDone(name,si)?'取消完成标记':'标记'+ST[si]+'已完成';
+  ck.onclick=e=>{ e.stopPropagation(); snapshot(); setDone(name,si,!isDone(name,si)); save(); render(); };
+  const label=document.createElement('span');
+  label.className='nm'; label.textContent=name; label.style.cursor='text';
+  label.onclick=e=>{e.stopPropagation(); editor(s.parentNode,name,ri,si,ci,s);};
+  const x=document.createElement('button');
+  x.className='x'; x.textContent='×'; x.title='移出这个时段';
+  x.onclick=e=>{e.stopPropagation(); snapshot(); S.days[cur].rows[ri].cells[si].splice(ci,1); commit();};
+  s.append(ck,label,x);
+  s.ondragstart=e=>{
+    e.dataTransfer.setData('text/plain',JSON.stringify({di:cur,ri,si,ci,name}));
+    e.dataTransfer.effectAllowed='move'; s.classList.add('dragging');
+  };
+  s.ondragend=()=>s.classList.remove('dragging');
+  s.onmouseenter=()=>{ if(lit===null) highlight(name,true); };
+  s.onmouseleave=()=>{ if(lit===null) highlight(name,false); };
+  return s;
+}
+
+function highlight(name,on){
+  document.querySelectorAll('.chip[data-name="'+CSS.escape(name)+'"]').forEach(c=>c.classList.toggle('lit',on));
+  document.querySelectorAll('.person[data-name="'+CSS.escape(name)+'"]').forEach(c=>c.classList.toggle('lit',on));
+}
+
+function editor(cell,value,ri,si,ci,chipEl){
+  const inp=document.createElement('input');
+  inp.className='namein'; inp.value=value; inp.setAttribute('list','rosterList');
+  inp.placeholder='姓名';
+  if(chipEl) cell.replaceChild(inp,chipEl); else cell.insertBefore(inp,cell.querySelector('.add'));
+  inp.focus(); inp.select();
+  let done=false;
+  const finish=(keep)=>{
+    if(done) return; done=true;
+    const v=inp.value.trim();
+    if(!keep){ render(); return; }
+    snapshot();
+    const arr=S.days[cur].rows[ri].cells[si];
+    if(ci>=0){ if(v) arr[ci]=v; else arr.splice(ci,1); }
+    else if(v){ v.split(/[、,，\/\s]+/).filter(Boolean).forEach(n=>arr.push(n)); }
+    commit();
+  };
+  inp.onblur=()=>finish(true);
+  inp.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault(); finish(true);}
+    if(e.key==='Escape'){e.preventDefault(); finish(false);}
+  };
+}
+
+function wireDrop(cell,ri,si){
+  cell.ondragover=e=>{e.preventDefault(); e.dataTransfer.dropEffect='move'; cell.classList.add('drop');};
+  cell.ondragleave=()=>cell.classList.remove('drop');
+  cell.ondrop=e=>{
+    e.preventDefault(); cell.classList.remove('drop');
+    let p; try{ p=JSON.parse(e.dataTransfer.getData('text/plain')); }catch(err){ return; }
+    if(p.di===cur && p.ri===ri && p.si===si) return;
+    snapshot();
+    S.days[p.di].rows[p.ri].cells[p.si].splice(p.ci,1);
+    S.days[cur].rows[ri].cells[si].push(p.name);
+    commit();
+  };
+  cell.onclick=e=>{ if(e.target===cell) editor(cell,'',ri,si,-1); };
+}
+
+/* ---------- side rail ---------- */
+function renderRail(A){
+  document.querySelectorAll('.railtabs button').forEach(b=>
+    b.setAttribute('aria-selected', b.dataset.tab===tab?'true':'false'));
+  const nbad=A.issues.filter(i=>i.lvl==='bad').length;
+  const badge=document.getElementById('confBadge');
+  badge.hidden = A.issues.length===0;
+  badge.textContent = A.issues.length;
+  badge.style.background = nbad? 'var(--alert)' : 'var(--warn)';
+
+  const b=document.getElementById('railBody');
+  b.innerHTML='';
+  if(tab==='done') railDone(b,A);
+  if(tab==='conf') railConf(b,A);
+  if(tab==='tool') railTool(b,A);
+}
+
+function railDone(b,A){
+  const inc=A.people.filter(p=>p.missing>0);
+  const fin=A.people.filter(p=>p.alldone);
+  const mid=A.people.filter(p=>p.missing===0 && !p.alldone);
+  const sched=A.people.length*4-A.people.reduce((s,p)=>s+p.missing,0);
+  const doneN=A.people.reduce((s,p)=>s+p.doneN,0);
+  const t=document.createElement('div');
+  t.className='tally';
+  t.innerHTML='<div><b>'+A.people.length+'</b>营员</div>'+
+    '<div class="'+(inc.length?'bad':'')+'"><b>'+inc.length+'</b>还缺项</div>'+
+    '<div><b style="color:var(--done)">'+doneN+'</b>/'+sched+' 项已完成</div>';
+  b.appendChild(t);
+  const legend=document.createElement('p');
+  legend.className='railnote';
+  legend.innerHTML='方块＝'+ST.join(' / ')+'：空＝没排，深色＝已排，<b style="color:var(--done)">红＝已完成</b>。'+
+    '四项都做完的人姓名标红 ✓。点姓名看完整行程。';
+  b.appendChild(legend);
+
+  const put=(title,list)=>{
+    if(!list.length) return;
+    const h=document.createElement('div'); h.className='railsec'; h.textContent=title; b.appendChild(h);
+    list.forEach(p=>{
+      const d=document.createElement('div');
+      d.className='person'+(p.missing?' incomplete':'')+(p.alldone?' alldone':'')+(lit===p.name?' lit':'');
+      d.dataset.name=p.name;
+      d.innerHTML='<span class="dots">'+p.counts.map((c,si)=>
+        '<i class="'+(c===0?'':p.dn[si]?'ok':(c>1?'on dup':'on'))+'"></i>').join('')+'</span>'+
+        '<span class="pname">'+p.name+'</span>'+
+        '<span class="pgrp">'+p.group.slice(5).replace('-','/')+'</span>';
+      d.onclick=()=>{ lit = (lit===p.name? null : p.name); render(); };
+      d.onmouseenter=()=>{ if(lit===null) highlight(p.name,true); };
+      d.onmouseleave=()=>{ if(lit===null) highlight(p.name,false); };
+      b.appendChild(d);
+      if(lit===p.name){
+        const it=document.createElement('div'); it.className='itin';
+        it.style.margin='4px 0 8px 6px';
+        if(!p.hits.length) it.innerHTML='<div style="color:var(--muted)">还没有任何安排</div>';
+        p.hits.slice().sort((x,y)=>x.date.localeCompare(y.date)||x.time.localeCompare(y.time))
+          .forEach(h=>{
+            const row=document.createElement('div');
+            const ok=isDone(p.name,h.si);
+            row.innerHTML='<span class="t">'+h.date.slice(5).replace('-','/')+' '+h.time+'</span>'+
+              '<span'+(ok?' style="color:var(--done);font-weight:600"':'')+'>'+ST[h.si]+(ok?' ✓':'')+'</span>';
+            row.style.cursor='pointer';
+            row.onclick=e=>{e.stopPropagation(); cur=h.di; render();};
+            it.appendChild(row);
+          });
+        ST.forEach((s,i)=>{ if(p.counts[i]===0){
+          const row=document.createElement('div');
+          row.innerHTML='<span class="t" style="color:var(--alert)">未安排</span><span style="color:var(--alert)">'+s+'</span>';
+          it.appendChild(row);
+        }});
+        b.appendChild(it);
+      }
+    });
+  };
+  put('还缺项 '+inc.length+' 人', inc);
+  put('未做完 '+mid.length+' 人', mid);
+  put('全部完成 '+fin.length+' 人', fin);
+}
+
+function railConf(b,A){
+  if(!A.issues.length){
+    b.innerHTML='<p class="clean">没有冲突。每人每项各一次。</p>'; return;
+  }
+  const p=document.createElement('p'); p.className='railnote';
+  p.textContent='红＝同一时段撞车，需要马上改；黄＝同一项排了多次或姓名不在名单里。点一条跳到那一天。';
+  b.appendChild(p);
+  A.issues.forEach(i=>{
+    const d=document.createElement('div');
+    d.className='issue'+(i.lvl==='warn'?' w':'');
+    d.innerHTML=i.text+'<span class="where">'+i.where+'</span>';
+    d.onclick=()=>{ cur=i.di; lit=i.name; render(); };
+    b.appendChild(d);
+  });
+}
+
+function railTool(b,A){
+  tab='tool';
+  const mk=(html)=>{const d=document.createElement('div'); d.className='tool'; d.innerHTML=html; b.appendChild(d); return d;};
+
+  const t1=mk('<label>换人：把所有出现的 A 换成 B</label>'+
+    '<div class="row"><input id="ra" list="rosterList" placeholder="原姓名"><span>→</span>'+
+    '<input id="rb" list="rosterList" placeholder="新姓名"></div>'+
+    '<div class="row" style="margin-top:6px"><button id="rgo">全部替换</button>'+
+    '<button id="rgoday">只换本日</button></div><div class="out" id="rout"></div>');
+  const rep=(onlyDay)=>{
+    const a=t1.querySelector('#ra').value.trim(), bb=t1.querySelector('#rb').value.trim();
+    const out=t1.querySelector('#rout');
+    if(!a||!bb){ out.className='out err'; out.textContent='两个姓名都要填。'; return; }
+    snapshot(); let n=0;
+    S.days.forEach((d,di)=>{ if(onlyDay&&di!==cur) return;
+      d.rows.forEach(r=>r.cells.forEach(c=>c.forEach((v,i)=>{ if(v===a){ c[i]=bb; n++; } })));});
+    if(!onlyDay) ST.forEach((_,si)=>{ if(isDone(a,si)){ setDone(a,si,false); setDone(bb,si,true); } });
+    const p=S.roster.find(x=>x.name===a);
+    if(p && !onlyDay && !S.roster.some(x=>x.name===bb)) p.name=bb;
+    toolMsg={sel:'#rout', err:!n, text:n?('换了 '+n+' 处，'+a+' → '+bb+'。'):('没找到「'+a+'」。')};
+    commit();
+  };
+  t1.querySelector('#rgo').onclick=()=>rep(false);
+  t1.querySelector('#rgoday').onclick=()=>rep(true);
+
+  const t2=mk('<label>退营：从名单和所有排班里删掉</label>'+
+    '<div class="row"><input id="da" list="rosterList" placeholder="姓名">'+
+    '<button id="dgo">删除</button></div><div class="out" id="dout"></div>');
+  t2.querySelector('#dgo').onclick=()=>{
+    const a=t2.querySelector('#da').value.trim(); const out=t2.querySelector('#dout');
+    if(!a){ out.className='out err'; out.textContent='填个姓名。'; return; }
+    if(!confirm('把「'+a+'」从名单和全部排班里删掉？')) return;
+    snapshot(); let n=0;
+    S.days.forEach(d=>d.rows.forEach(r=>r.cells.forEach(c=>{
+      for(let i=c.length-1;i>=0;i--) if(c[i]===a){ c.splice(i,1); n++; }})));
+    S.roster=S.roster.filter(p=>p.name!==a);
+    ST.forEach((_,si)=>setDone(a,si,false));
+    toolMsg={sel:'#dout', err:false, text:'已删除「'+a+'」，清掉 '+n+' 处排班。'};
+    commit();
+  };
+
+  const t3=mk('<label>新增营员（加进名单，再拖到时段里）</label>'+
+    '<div class="row"><input id="na" placeholder="姓名"><input id="ng" placeholder="组别 如 08-03" style="max-width:96px">'+
+    '<button id="ngo">加入</button></div><div class="out" id="nout"></div>');
+  t3.querySelector('#ngo').onclick=()=>{
+    const a=t3.querySelector('#na').value.trim();
+    let g=t3.querySelector('#ng').value.trim()||S.days[cur].date.slice(5);
+    const out=t3.querySelector('#nout');
+    if(!a){ out.className='out err'; out.textContent='填个姓名。'; return; }
+    if(S.roster.some(p=>p.name===a)){ out.className='out err'; out.textContent='名单里已经有了。'; return; }
+    snapshot(); S.roster.push({name:a, group:'2026-'+g.replace(/[\/.]/g,'-')});
+    toolMsg={sel:'#nout', err:false, text:'「'+a+'」已加入名单，现在可以排进时段了。'};
+    commit();
+  };
+
+  const t4=mk('<label>完成标记</label><div class="row">'+
+    '<button id="cday">本日全部标完成</button><button id="cclr">清除全部标记</button></div>'+
+    '<div class="out" id="cout"></div>');
+  t4.querySelector('#cday').onclick=()=>{
+    snapshot(); let n=0;
+    S.days[cur].rows.forEach(r=>r.cells.forEach((c,si)=>c.forEach(x=>{ if(!isDone(x,si)){setDone(x,si,true); n++;} })));
+    toolMsg={sel:'#cout', err:false, text:'本日新标记了 '+n+' 项。'}; commit();
+  };
+  t4.querySelector('#cclr').onclick=()=>{
+    if(!confirm('清除所有已完成标记？排班本身不受影响。')) return;
+    snapshot(); const n=DONE.size; S.done=[]; syncDone();
+    toolMsg={sel:'#cout', err:false, text:'清除了 '+n+' 个标记。'}; commit();
+  };
+
+  mk('<label>原表备注</label><div class="railnote" style="margin:0">'+
+     esc(SRC.meta.note1)+'<br><br>'+esc(SRC.meta.note2)+'</div>');
+
+  if(toolMsg){
+    const o=b.querySelector(toolMsg.sel);
+    if(o){ o.className='out'+(toolMsg.err?' err':''); o.textContent=toolMsg.text; }
+    toolMsg=null;
+  }
+}
+
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+function renderRoster(){
+  document.getElementById('rosterList').innerHTML =
+    S.roster.map(p=>'<option value="'+p.name+'">').join('');
+}
+
+/* ---------- textareas ---------- */
+function wireTA(id,get){
+  const el=document.getElementById(id);
+  el.onchange=()=>{ snapshot(); get(el.value.split('\n').filter(x=>x.trim()!=='')); save(); };
+}
+wireTA('staffAM',v=>S.days[cur].staffAM=v);
+wireTA('staffPM',v=>S.days[cur].staffPM=v);
+wireTA('dayNotes',v=>S.days[cur].notes=v);
+
+/* ---------- toolbar ---------- */
+document.getElementById('addRow').onclick=()=>{
+  const d=S.days[cur];
+  const used=new Set(d.rows.map(r=>r.time));
+  const next=SRC.slots.find(s=>!used.has(s)) || '新时段';
+  snapshot(); d.rows.push({time:next, cells:[[],[],[],[]]});
+  const ord=t=>{const i=SRC.slots.indexOf(t); return i<0?99:i;};
+  d.rows.sort((a,b)=>ord(a.time)-ord(b.time));
+  commit();
+};
+document.querySelectorAll('.railtabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab; render();});
+
+function download(name, text, type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:type||'application/json;charset=utf-8'}));
+  a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+document.querySelector('.actions').onclick=e=>{
+  const act=e.target.dataset.act; if(!act) return;
+  if(act==='undo') return undo();
+  if(act==='export') return download('轮转表存档_'+new Date().toISOString().slice(0,10)+'.json', JSON.stringify(S,null,1));
+  if(act==='import') return document.getElementById('fileIn').click();
+  if(act==='csv'){
+    const rows=[['日期','星期','时间',...ST]];
+    S.days.forEach(d=>d.rows.forEach(r=>rows.push([d.date,d.wd,r.time,
+      ...r.cells.map((c,si)=>c.map(n=>n+(isDone(n,si)?' ✓':'')).join('、'))])));
+    const csv='\uFEFF'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    return download('每日轮转表.csv', csv, 'text/csv;charset=utf-8');
+  }
+  if(act==='print'){ document.body.classList.remove('print-all'); return window.print(); }
+  if(act==='printall'){ buildPrintAll(); document.body.classList.add('print-all');
+    window.print(); setTimeout(()=>document.body.classList.remove('print-all'),500); return; }
+  if(act==='reset'){
+    if(!confirm('放弃所有修改，回到原 Excel 的排班？')) return;
+    snapshot(); S=fresh(); commit();
+  }
+};
+document.getElementById('fileIn').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{ const o=JSON.parse(r.result);
+      if(!o.days||!o.roster) throw 0;
+      if(!o.done) o.done=[];
+      snapshot(); S=o; cur=Math.min(cur,S.days.length-1); commit();
+    }catch(err){ alert('这个文件读不出来，请选之前用「导出存档」保存的 .json。'); }
+    e.target.value='';
+  };
+  r.readAsText(f);
+};
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='z' && !/INPUT|TEXTAREA/.test(e.target.tagName)
+     && !e.target.isContentEditable){ e.preventDefault(); undo(); }
+});
+
+function buildPrintAll(){
+  const box=document.getElementById('printAll'); box.innerHTML='';
+  S.days.forEach(d=>{
+    const s=document.createElement('div'); s.className='pday';
+    let h='<h2>'+d.date.replace('-','年').replace('-','月')+'日（'+d.wd+'）科研轮转安排</h2>';
+    h+='<table><colgroup><col class="timecol"><col><col><col><col></colgroup><thead><tr><th>时间</th>'+
+      ST.map((x,i)=>'<th data-st="'+i+'">'+x+'<span class="floor">'+FLOOR[i]+'</span></th>').join('')+
+      '</tr></thead><tbody>';
+    d.rows.forEach(r=>{ h+='<tr><td class="tcell">'+r.time+'</td>'+
+      r.cells.map((c,i)=>'<td><div class="cell" data-st="'+i+'">'+
+        c.map(n=>'<span class="chip'+(isDone(n,i)?' done':'')+'"><span class="nm">'+esc(n)+'</span></span>').join('')+
+        '</div></td>').join('')+'</tr>'; });
+    h+='</tbody></table>';
+    if(d.staffAM.length||d.staffPM.length)
+      h+='<div class="pmeta"><b>当日工作人员</b>\n上午：'+esc(d.staffAM.join('；'))+
+         '\n下午：'+esc(d.staffPM.join('；'))+'</div>';
+    if(d.notes.length) h+='<div class="pmeta"><b>备注</b>\n'+esc(d.notes.join('\n'))+'</div>';
+    s.innerHTML=h; box.appendChild(s);
+  });
+}
+
+/* ---------- go ---------- */
+S=load(); syncDone();
+document.getElementById('saveState').textContent = LS ? '自动保存已开' : '自动保存不可用 · 请用「导出存档」';
+document.getElementById('saveState').className = 'savestate'+(LS?' on':'');
+render();
+</script>
+</body>
+</html>
